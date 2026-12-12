@@ -191,3 +191,23 @@ TEST_F(OperationDataMissingSome, OrderPreservationReversedKeys)
     std::vector<std::string> expected_result{"z", "x", "v"};
     EXPECT_EQ(result, expected_result);
 }
+
+TEST_F(OperationDataMissingSome, KeysFromMerge)
+{
+    const auto logic = R"(
+        {
+        "missing_some": [1, { "merge": [["cell_phone"], ["home_phone"]] }]
+        }
+    )"_json;
+
+    const auto data = R"(
+        {
+        "name": "x"
+        }
+    )"_json;
+
+    const auto result = json_logic_->Apply(logic, data);
+
+    std::vector<std::string> expected_result{"cell_phone", "home_phone"};
+    EXPECT_EQ(result, expected_result);
+}

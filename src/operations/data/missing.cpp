@@ -18,10 +18,15 @@ namespace json_logic
 				"Expected 1 or more arguments, but received " + std::to_string(values.size())
 			);
 
+        // The keys can come from other logic, like {"missing": {"merge": [...]}}.
+        // If the first argument gives an array, that array is the list of keys.
+        const auto args = Apply(values, data);
+        const auto& keys = args.front().is_array() ? args.front() : args;
+
         std::vector<std::string> missing_keys{};
         std::unordered_set<std::string> seen{};
 
-        for (const auto& value : values)
+        for (const auto& value : keys)
         {
             if (!value.is_string()) continue;
 
