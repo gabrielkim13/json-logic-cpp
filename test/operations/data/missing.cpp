@@ -145,3 +145,46 @@ TEST_F(OperationDataMissing, OrderPreservationReversedKeys)
     std::vector<std::string> expected_result{"z", "x", "v"};
     EXPECT_EQ(result, expected_result);
 }
+
+TEST_F(OperationDataMissing, KeysFromMerge)
+{
+    const auto logic = R"(
+        {
+        "missing": {
+            "merge": ["vin", { "if": [{ "var": "financing" }, ["apr", "term"], []] }]
+        }
+        }
+    )"_json;
+
+    const auto data = R"(
+        {
+        "financing": true,
+        "term": 36
+        }
+    )"_json;
+
+    const auto result = json_logic_->Apply(logic, data);
+
+    std::vector<std::string> expected_result{"vin", "apr"};
+    EXPECT_EQ(result, expected_result);
+}
+
+TEST_F(OperationDataMissing, KeysFromArrayArgument)
+{
+    const auto logic = R"(
+        {
+        "missing": [["a", "b", "c"]]
+        }
+    )"_json;
+
+    const auto data = R"(
+        {
+        "b": 2
+        }
+    )"_json;
+
+    const auto result = json_logic_->Apply(logic, data);
+
+    std::vector<std::string> expected_result{"a", "c"};
+    EXPECT_EQ(result, expected_result);
+}

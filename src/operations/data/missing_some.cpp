@@ -18,8 +18,8 @@ namespace json_logic
                 "Expected 2 arguments, but received " + std::to_string(values.size())
             );
 
-        const auto minimum_required_found_keys = values[0];
-        const auto search_values = values[1];
+        const auto minimum_required_found_keys = Apply(values[0], data);
+        const auto search_values = Apply(values[1], data);
 
         if (!search_values.is_array())
             throw JsonLogicException(__FUNCTION__, "Second argument must be an array");
