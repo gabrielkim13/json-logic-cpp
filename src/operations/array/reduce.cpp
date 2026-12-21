@@ -1,7 +1,6 @@
 #include "json_logic.h"
 
-#include <algorithm>
-#include <execution>
+#include <numeric>
 
 #include "nlohmann/json.hpp"
 
@@ -27,8 +26,10 @@ namespace json_logic
 		if (!IsLogic(logic))
 			throw JsonLogicException(__FUNCTION__, "Second argument must be a logic object");
 
-		auto result = std::reduce(
-			std::execution::par,
+		// std::accumulate goes left to right, like Array.prototype.reduce.
+		// std::reduce with std::execution::par may reorder the calls, and it
+		// calls std::terminate when the logic throws.
+		auto result = std::accumulate(
 			array.begin(),
 			array.end(),
 			init,

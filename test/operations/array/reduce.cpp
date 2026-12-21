@@ -106,3 +106,24 @@ TEST_F(OperationArrayReduce, VariableComposedOperation)
 
 	EXPECT_EQ(result, 12);
 }
+
+TEST_F(OperationArrayReduce, ErrorInLogicThrows)
+{
+	const auto logic = R"(
+		{
+			"reduce": [
+				{ "var": ["items"] },
+				{ "+": [{ "var": ["accumulator"] }, { "var": ["current.price"] }] },
+				0
+			]
+		}
+	)"_json;
+
+	const auto data = R"(
+		{
+			"items": [{ "price": 1 }, { "name": "no price" }]
+		}
+	)"_json;
+
+	EXPECT_THROW({ json_logic_->Apply(logic, data); }, JsonLogicException);
+}
