@@ -269,3 +269,51 @@ TEST_F(OperationDataVar, DefaultValueWhenArrayIndexNotFound)
 
     EXPECT_EQ(result, 42);
 }
+
+TEST_F(OperationDataVar, NumberKey)
+{
+    const auto data = R"(["apple", "banana", "carrot"])"_json;
+
+    EXPECT_EQ(json_logic_->Apply(R"({ "var": 1 })"_json, data), "banana");
+    EXPECT_EQ(json_logic_->Apply(R"({ "var": [2] })"_json, data), "carrot");
+    EXPECT_EQ(json_logic_->Apply(R"({ "var": [3, "none"] })"_json, data), "none");
+    EXPECT_THROW({ json_logic_->Apply(R"({ "var": 3 })"_json, data); }, JsonLogicException);
+}
+
+TEST_F(OperationDataVar, KeyFromLogic)
+{
+    const auto logic = R"(
+		{
+			"var": [
+				{ "if": [{ "<": [{ "var": "temp" }, 110] }, "pie.filling", "pie.eta"] }
+			]
+		}
+	)"_json;
+
+    EXPECT_EQ(
+        json_logic_->Apply(logic, R"({ "temp": 100, "pie": { "filling": "apple", "eta": "60s" } })"_json),
+        "apple"
+    );
+    EXPECT_EQ(
+        json_logic_->Apply(logic, R"({ "temp": 120, "pie": { "filling": "apple", "eta": "60s" } })"_json),
+        "60s"
+    );
+}
+
+TEST_F(OperationDataVar, IndexFromArithmetic)
+{
+    const auto data = R"(["apple", "banana", "carrot"])"_json;
+
+    EXPECT_EQ(json_logic_->Apply(R"({ "var": { "+": [1, 1] } })"_json, data), "carrot");
+}
+
+TEST_F(OperationDataVar, NullKeyIsWholeData)
+{
+    EXPECT_EQ(json_logic_->Apply(R"({ "var": null })"_json, 1), 1);
+}
+
+TEST_F(OperationDataVar, ThrowExceptionWhenKeyIsNotStringOrNumber)
+{
+    EXPECT_THROW({ json_logic_->Apply(R"({ "var": true })"_json); }, JsonLogicException);
+    EXPECT_THROW({ json_logic_->Apply(R"({ "var": [["foo"]] })"_json); }, JsonLogicException);
+}
