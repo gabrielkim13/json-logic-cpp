@@ -1,6 +1,8 @@
 #include "json_logic.h"
 
+#include <cmath>
 #include <exception>
+#include <iomanip>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -11,7 +13,9 @@ using namespace nlohmann;
 
 namespace json_logic
 {
-    json JsonLogic::operation_data_var(const json& values, const json& data) const // NOLINT(readability-convert-member-functions-to-static)
+    static std::string key_to_string(const json& key);
+
+    json JsonLogic::operation_data_var(const json& values, const json& data) const
     {
         json current = data;
 
@@ -21,7 +25,8 @@ namespace json_logic
 				"Expected 1 or 2 arguments, but received " + std::to_string(values.size())
 			);
 
-        const auto key = values.front().get<std::string>();
+        // The key can come from other logic, like {"var": {"if": [...]}}.
+        const auto key = key_to_string(Apply(values.front(), data));
 
         if (key.empty()) return current;
 
@@ -70,5 +75,27 @@ namespace json_logic
         }
 
         return current;
+    }
+
+    static std::string key_to_string(const json& key)
+    {
+        // {"var": null} is the whole data object, same as {"var": ""}
+        if (key.is_null()) return "";
+
+        if (key.is_string()) return key.get<std::string>();
+
+        // Arithmetic operations return doubles, and dump() writes 2.0 as "2.0".
+        // The index is "2".
+        if (key.is_number_float() && std::trunc(key.get<double>()) == key.get<double>())
+        {
+            std::stringstream index{};
+            index << std::fixed << std::setprecision(0) << key.get<double>();
+
+            return index.str();
+        }
+
+        if (key.is_number()) return key.dump();
+
+        throw JsonLogicException(__FUNCTION__, "The key must be a string or a number");
     }
 }
