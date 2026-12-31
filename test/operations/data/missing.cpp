@@ -188,3 +188,24 @@ TEST_F(OperationDataMissing, KeysFromArrayArgument)
     std::vector<std::string> expected_result{"a", "c"};
     EXPECT_EQ(result, expected_result);
 }
+
+TEST_F(OperationDataMissing, KeysStartWithDigit)
+{
+    const auto logic = R"(
+        {
+        "missing": ["2nd", "3", "4th"]
+        }
+    )"_json;
+
+    const auto data = R"(
+        {
+        "2nd": 1,
+        "3": 2
+        }
+    )"_json;
+
+    const auto result = json_logic_->Apply(logic, data);
+
+    std::vector<std::string> expected_result{"4th"};
+    EXPECT_EQ(result, expected_result);
+}

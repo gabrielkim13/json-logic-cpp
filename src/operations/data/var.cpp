@@ -1,8 +1,9 @@
 #include "json_logic.h"
 
+#include <charconv>
 #include <cmath>
-#include <exception>
 #include <iomanip>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -14,6 +15,7 @@ using namespace nlohmann;
 namespace json_logic
 {
     static std::string key_to_string(const json& key);
+    static std::optional<std::size_t> parse_index(const std::string& token);
 
     json JsonLogic::operation_data_var(const json& values, const json& data) const
     {
@@ -42,28 +44,25 @@ namespace json_logic
             {
                 if (t.empty()) return current;
 
-                try
+                // Only arrays have indexes. In an object "2" and "2nd" are member names.
+                if (current.is_array())
                 {
-                    const auto index{std::stoi(t)};
+                    const auto index = parse_index(t);
 
-                    if (!current.is_array())
-                        throw JsonLogicException(__FUNCTION__, "Data object is not an array, but index was provided");
+                    if (!index)
+                        throw JsonLogicException(__FUNCTION__, "Invalid array index " + t);
 
-                    if (static_cast<std::size_t>(index) >= current.size())
+                    if (*index >= current.size())
                         throw JsonLogicException(__FUNCTION__, "Array index out of bounds");
 
-                    current = current[index];
+                    current = current[*index];
                 }
-                catch (std::invalid_argument& ex)
+                else
                 {
                     if (!current.contains(t))
                         throw JsonLogicException(__FUNCTION__, "Data object does not contain specified member " + t);
 
                     current = current.at(t);
-                }
-                catch (std::exception& ex)
-                {
-                    throw JsonLogicException(ex.what());
                 }
             }
         }
@@ -89,7 +88,8 @@ namespace json_logic
         if (key.is_number_float() && std::trunc(key.get<double>()) == key.get<double>())
         {
             std::stringstream index{};
-            index << std::fixed << std::setprecision(0) << key.get<double>();
+            // "+ 0.0" turns -0.0 into 0.0, so the index is "0" and not "-0".
+            index << std::fixed << std::setprecision(0) << key.get<double>() + 0.0;
 
             return index.str();
         }
@@ -97,5 +97,16 @@ namespace json_logic
         if (key.is_number()) return key.dump();
 
         throw JsonLogicException(__FUNCTION__, "The key must be a string or a number");
+    }
+
+    // Accepts only plain indexes like "0" or "12", not "1st", "+1" or "01".
+    static std::optional<std::size_t> parse_index(const std::string& token)
+    {
+        std::size_t index{};
+        const auto result = std::from_chars(token.data(), token.data() + token.size(), index);
+
+        if (result.ec != std::errc{} || std::to_string(index) != token) return std::nullopt;
+
+        return index;
     }
 }
