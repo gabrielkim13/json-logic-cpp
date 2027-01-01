@@ -317,3 +317,38 @@ TEST_F(OperationDataVar, ThrowExceptionWhenKeyIsNotStringOrNumber)
     EXPECT_THROW({ json_logic_->Apply(R"({ "var": true })"_json); }, JsonLogicException);
     EXPECT_THROW({ json_logic_->Apply(R"({ "var": [["foo"]] })"_json); }, JsonLogicException);
 }
+
+TEST_F(OperationDataVar, MemberNameStartsWithDigit)
+{
+    const auto data = R"({ "2nd": "b", "a": { "1st": "c" } })"_json;
+
+    EXPECT_EQ(json_logic_->Apply(R"({ "var": "2nd" })"_json, data), "b");
+    EXPECT_EQ(json_logic_->Apply(R"({ "var": "a.1st" })"_json, data), "c");
+}
+
+TEST_F(OperationDataVar, MemberNameIsNumber)
+{
+    const auto data = R"({ "2": "x", "users": { "20261231235959": { "name": "Ann" } } })"_json;
+
+    EXPECT_EQ(json_logic_->Apply(R"({ "var": "2" })"_json, data), "x");
+    EXPECT_EQ(json_logic_->Apply(R"({ "var": 2 })"_json, data), "x");
+    EXPECT_EQ(json_logic_->Apply(R"({ "var": "users.20261231235959.name" })"_json, data), "Ann");
+    EXPECT_THROW({ json_logic_->Apply(R"({ "var": "3" })"_json, data); }, JsonLogicException);
+}
+
+TEST_F(OperationDataVar, ArrayIndexMustBePlainNumber)
+{
+    const auto data = R"(["apple", "banana", "carrot"])"_json;
+
+    for (const auto* key : {"1st", "1 ", " 1", "+1", "01", "-1", "99999999999999999999999"})
+    {
+        EXPECT_EQ(json_logic_->Apply({{"var", {key, "none"}}}, data), "none") << key;
+    }
+}
+
+TEST_F(OperationDataVar, NegativeZeroIndex)
+{
+    const auto data = R"(["apple", "banana", "carrot"])"_json;
+
+    EXPECT_EQ(json_logic_->Apply(R"({ "var": { "*": [0, -1] } })"_json, data), "apple");
+}
